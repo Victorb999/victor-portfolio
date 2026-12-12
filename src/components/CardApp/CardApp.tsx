@@ -1,49 +1,44 @@
 "use client"
-import { motion, useMotionValue, useTransform } from "framer-motion"
-import { useState } from "react"
-import styles from "./styles.module.css"
+import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion"
 
 export function CardApp({ children }: { children: React.ReactNode }) {
-  const [isHovered, setIsHovered] = useState(false)
-  const x = useMotionValue(0)
-  const y = useMotionValue(0)
-  const rotateX = useTransform(y, [-50, 50], [15, -15])
-  const rotateY = useTransform(x, [-50, 50], [-15, 15])
+  // Pointer position in px inside the card, smoothed so the glow trails the cursor slightly.
+  const x = useSpring(useMotionValue(0), { stiffness: 300, damping: 30 })
+  const y = useSpring(useMotionValue(0), { stiffness: 300, damping: 30 })
+  const opacity = useSpring(0, { stiffness: 200, damping: 30 })
+  const background = useMotionTemplate`radial-gradient(400px circle at ${x}px ${y}px, rgba(63, 216, 250, 0.3), transparent 70%)`
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const offsetX = e.clientX - rect.left - rect.width / 2
-    const offsetY = e.clientY - rect.top - rect.height / 2
-    x.set(offsetX)
-    y.set(offsetY)
-  }
-
-  const handleMouseLeave = () => {
-    x.set(0)
-    y.set(0)
-    setIsHovered(false)
+    x.set(e.clientX - rect.left)
+    y.set(e.clientY - rect.top)
   }
 
   return (
-    <motion.div
-      className={styles.card}
-      style={{
-        perspective: 1000,
-      }}
-      onMouseEnter={() => setIsHovered(true)}
+    <div
+      style={{ position: "relative", borderRadius: "0.5rem" }}
       onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={(e) => {
+        // Jump to the entry point so the glow doesn't slide in from the corner.
+        const rect = e.currentTarget.getBoundingClientRect()
+        x.jump(e.clientX - rect.left)
+        y.jump(e.clientY - rect.top)
+        opacity.set(1)
+      }}
+      onMouseLeave={() => opacity.set(0)}
     >
+      {children}
       <motion.div
+        aria-hidden
         style={{
-          rotateX: isHovered ? rotateX : 0,
-          rotateY: isHovered ? rotateY : 0,
-          transition: "rotateX 0.2s, rotateY 0.2s",
+          position: "absolute",
+          inset: 0,
+          borderRadius: "inherit",
+          pointerEvents: "none",
+          background,
+          opacity,
         }}
-        className={styles.innerCard}
-      >
-        <div className={styles.frontSide}>{children}</div>
-      </motion.div>
-    </motion.div>
+      />
+    </div>
   )
 }
